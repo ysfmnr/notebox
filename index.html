@@ -1170,6 +1170,29 @@ body:not(.dark) .review-wrap{position:relative}
 #card-overlay .deck-pick-row label[for="etype-select"]{min-width:0}
 .editor-type-row{display:none!important}
 /* ═══ end UI PASS ═══ */
+
+/* next ayah */
+.na-cue { font-family: 'Amiri','Scheherazade New','Noto Naskh Arabic','Traditional Arabic','Geeza Pro',serif; font-size: 30px; line-height: 2.2; padding: 8px 4px; color: var(--text); }
+.na-sep { text-align: center; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); margin: 6px 0 4px; }
+.na-next { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: 'Amiri','Scheherazade New','Noto Naskh Arabic','Traditional Arabic','Geeza Pro',serif; font-size: 30px; line-height: 2.2; min-height: 66px; }
+.na-w { display: inline-block; }
+.na-w.hid { height: 1em; margin-top: .6em; border-radius: 7px; background: var(--fill); }
+.na-keys { font-size: 11.5px; color: var(--text-faint); align-self: center; margin-left: 6px; }
+.na-keys kbd { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border-strong); color: var(--text-muted); }
+.na-guide { font-size: 12.5px; color: var(--text-faint); margin-top: 6px; }
+.na-note { font-size: 14.5px; line-height: 1.7; color: var(--text-muted); }
+
+/* recite a run */
+.rn-row { display: flex; gap: 14px; align-items: flex-start; padding: 4px 8px; border-radius: 10px; }
+.rn-row.cur { background: var(--bg-hover); }
+.rn-num { min-width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border-strong); font-size: 12px; color: var(--text-muted); display: flex; align-items: center; justify-content: center; margin-top: 14px; flex-shrink: 0; font-family: 'Inter', sans-serif; }
+.rn-row.ok .rn-num { border-color: #34c38f; color: #34c38f; }
+.rn-row.help .rn-num { border-color: #f5a524; color: #f5a524; }
+.rn-row.weak .rn-num { border-color: #f5a524; border-style: dashed; }
+.rn-row.cue .rn-num { opacity: .6; }
+.rn-ayah { flex: 1; display: flex; flex-wrap: wrap; gap: 2px 12px; font-family: 'Amiri','Scheherazade New','Noto Naskh Arabic','Traditional Arabic','Geeza Pro',serif; font-size: 26px; line-height: 2.1; min-height: 54px; }
+.rn-row.cue .rn-ayah { color: var(--text); }
+#rating-grid .rating-btn.suggest { box-shadow: 0 0 0 2px var(--border-strong); }
 </style>
 </head>
 <body>
@@ -1244,7 +1267,7 @@ body:not(.dark) .review-wrap{position:relative}
         <div class="dp-panel" id="dp-panel" onclick="event.stopPropagation()"><input id="dp-search" type="text" placeholder="Search decks…" autocomplete="off" oninput="renderDeckPickList()" onkeydown="deckPickKey(event)"><div id="dp-list"></div></div></div></div>
     <div class="deck-pick-row" style="display:flex;"><label for="etype-select">Card type</label><select id="etype-select" onchange="setCardType(this.value)">
       <option value="basic">Basic</option><option value="cloze">Cloze deletion</option><option value="code">Code recall</option><option value="cli">CLI recall</option>
-      <option value="vuln">Spot the flaw</option><option value="ab">Secure or insecure?</option><option value="order">Put in order</option><option value="match">Match pairs</option>
+      <option value="vuln">Spot the flaw</option><option value="ab">Secure or insecure?</option><option value="order">Put in order</option><option value="match">Match pairs</option><option value="ayahrun">Recite a run</option>
     </select></div>
     <div class="editor-type-row">
       <button class="type-btn active" id="etype-basic" onclick="setCardType('basic')">Basic</button>
@@ -1255,6 +1278,7 @@ body:not(.dark) .review-wrap{position:relative}
       <button class="type-btn" id="etype-ab" onclick="setCardType('ab')">Secure or insecure?</button>
       <button class="type-btn" id="etype-order" onclick="setCardType('order')">Put in order</button>
       <button class="type-btn" id="etype-match" onclick="setCardType('match')">Match pairs</button>
+      <button class="type-btn" id="etype-ayahrun" onclick="setCardType('ayahrun')">Recite a run</button>
     </div>
 
     <!-- BASIC -->
@@ -1385,6 +1409,18 @@ body:not(.dark) .review-wrap{position:relative}
     </div>
 
     <!-- MATCH PAIRS -->
+    <!-- RECITE A RUN -->
+    <div id="ayahrun-fields" style="display:none;">
+      <div class="field-label">Reference <span style="color:var(--text-faint);font-size:11px;text-transform:none;letter-spacing:0;">(optional — e.g. Al-Mulk 67:1–8)</span></div>
+      <input class="text-input" id="erun-ref" type="text" placeholder="Al-Mulk 67:1–8" />
+      <div class="field-label">Ayat <span style="color:var(--text-faint);font-size:11px;text-transform:none;letter-spacing:0;">(one per line, in order — up to 12 per card; longer pastes are split into several cards of 8, each starting from the last ayah of the one before)</span></div>
+      <textarea class="editor-ta" id="erun-ayat" dir="rtl" lang="ar" spellcheck="false" placeholder="Paste the ayat, one on each line…" style="min-height:170px;font-size:20px;line-height:1.9;"></textarea>
+      <div class="field-label">Start with</div>
+      <select class="text-input" id="erun-cue"><option value="first">The first ayah shown — recite the rest</option><option value="none">Nothing shown — recite from the start</option></select>
+      <div class="field-label">Note <span style="color:var(--text-faint);font-size:11px;text-transform:none;letter-spacing:0;">(shown at the end — optional)</span></div>
+      <textarea class="editor-ta" id="erun-note" placeholder="Meaning, theme, or a hook for this run." style="min-height:60px;"></textarea>
+    </div>
+
     <div id="match-fields" style="display:none;">
       <div class="field-label">Prompt <span style="color:var(--text-faint);font-size:11px;text-transform:none;letter-spacing:0;">(optional)</span></div>
       <input class="text-input" id="ematch-prompt" type="text" placeholder="Match each port to its service" />
@@ -1491,7 +1527,20 @@ const SK = 'recall_v2';
 // key (localStorage 'meno_removed_ayah_cards') first, then drop them from the app. If the backup can't be written,
 // they are left in place.
 const RETIRED_KEY = 'meno_removed_ayah_cards';
+// older "Next ayah" cards become two-ayah "Recite a run" cards (the cue shown, the next ayah to recall)
+function migrateNextAyah(cards) {
+  (cards || []).forEach(c => {
+    if (!c || c.type !== 'nextayah') return;
+    const w = String(c.naCue || '').trim().split(/\s+/).filter(Boolean), n = c.naMode === 'last3' ? 3 : c.naMode === 'last5' ? 5 : 0;
+    c.type = 'ayahrun'; c.runRef = c.naRef || ''; c.runCue = 'first';
+    c.runAyat = [n && w.length > n ? '… ' + w.slice(-n).join(' ') : w.join(' '), String(c.naNext || '').trim()];
+    c.runNote = c.naNote || '';
+    ['naRef', 'naCue', 'naMode', 'naNext', 'naNote'].forEach(k => delete c[k]);
+  });
+  return cards;
+}
 function retireAyahCards(cards) {
+  migrateNextAyah(cards);
   const gone = (cards || []).filter(c => c && c.type === 'ayah');
   if (!gone.length) return cards;
   try {
@@ -2158,6 +2207,7 @@ function cardSearchText(c) {
   if (c.type === 'code') return (c.codePrompt || '') + ' ' + (c.codeAnswer || '');
   if (c.type === 'cli') return (c.cliPrompt || '') + ' ' + (c.cliAnswers || []).join(' ');
   if (c.type === 'ab') return (c.abPrompt || '') + ' ' + (c.abSecure || '') + ' ' + (c.abInsecure || '') + ' ' + (c.abWhy || '');
+  if (c.type === 'ayahrun') return (c.runRef || '') + ' ' + (c.runAyat || []).join(' ') + ' ' + (c.runNote || '');
   if (c.type === 'match') return (c.matchPrompt || '') + ' ' + (c.matchPairs || []).map(p => p.l + ' ' + p.r).join(' ') + ' ' + (c.matchNote || '');
   if (c.type === 'order') return (c.orderPrompt || '') + ' ' + (c.orderLines || []).join(' ') + ' ' + (c.orderExtra || []).join(' ') + ' ' + (c.orderNote || '');
   if (c.type === 'vuln') return (c.vulnPrompt || '') + ' ' + (c.vulnCode || '') + ' ' + (c.vulnWhy || '') + ' ' + (c.vulnFix || '');
@@ -2431,10 +2481,12 @@ function cardRow(c) {
     ? (c.abPrompt || 'Secure or insecure?').slice(0, 80) + ' · ' + ((c.abSecure || '').split('\n').find(l => l.trim()) || '').trim().slice(0, 40)
     : c.type === 'order'
     ? (c.orderPrompt || 'Put in order').slice(0, 80) + ` · ${(c.orderLines || []).length} lines`
+    : c.type === 'ayahrun'
+    ? (c.runRef || 'Recite a run') + ` · ${(c.runAyat || []).length} ayat`
     : c.type === 'match'
     ? (c.matchPrompt || 'Match pairs').slice(0, 80) + ` · ${(c.matchPairs || []).length} pairs`
     : (c.front || '').slice(0,120);
-  const badgeClass = c.type === 'cloze' ? 'type-cloze' : c.type === 'code' ? 'type-code' : c.type === 'cli' ? 'type-cli' : c.type === 'vuln' ? 'type-vuln' : c.type === 'ab' ? 'type-ab' : c.type === 'order' ? 'type-order' : c.type === 'match' ? 'type-match' : 'type-basic';
+  const badgeClass = c.type === 'cloze' ? 'type-cloze' : c.type === 'code' ? 'type-code' : c.type === 'cli' ? 'type-cli' : c.type === 'vuln' ? 'type-vuln' : c.type === 'ab' ? 'type-ab' : c.type === 'order' ? 'type-order' : c.type === 'ayahrun' ? 'type-order' : c.type === 'match' ? 'type-match' : 'type-basic';
   const tags = c.tags || [];
   const tagsHtml = tags.length > 0
     ? `<div class="card-tags-row">${tags.map(t => {
@@ -2452,7 +2504,7 @@ function cardRow(c) {
     <div style="display:flex;align-items:flex-start;gap:12px;width:100%;">
       ${checkboxHtml}
       <span class="nt-th" style="${ntGrad(c.id)}"></span>
-      <span class="card-type-badge ${badgeClass}">${({ vuln: 'flaw', ab: 'A/B', order: 'order', match: 'match' })[c.type] || c.type}</span>
+      <span class="card-type-badge ${badgeClass}">${({ vuln: 'flaw', ab: 'A/B', order: 'order', match: 'match', ayahrun: 'run' })[c.type] || c.type}</span>
       <div class="card-row-front" style="flex:1;">${md(front)}</div>
       ${isDue ? '<span class="card-due-tag">due</span>' : ''}
       <div class="card-row-btns" onclick="event.stopPropagation()">
@@ -2706,6 +2758,11 @@ function openCardEditor(cardId) {
       document.getElementById('eab-secure').value = c.abSecure || '';
       document.getElementById('eab-insecure').value = c.abInsecure || '';
       document.getElementById('eab-why').value = c.abWhy || '';
+    } else if (c.type === 'ayahrun') {
+      document.getElementById('erun-ref').value = c.runRef || '';
+      document.getElementById('erun-ayat').value = (c.runAyat || []).join('\n');
+      document.getElementById('erun-cue').value = c.runCue || 'first';
+      document.getElementById('erun-note').value = c.runNote || '';
     } else if (c.type === 'match') {
       document.getElementById('ematch-prompt').value = c.matchPrompt || '';
       document.getElementById('ematch-pairs').value = (c.matchPairs || []).map(p => p.l + ' :: ' + p.r).join('\n');
@@ -2748,13 +2805,14 @@ function openCardEditor(cardId) {
     document.getElementById('evuln-fix').value = '';
     vulnPicked = new Set();
     renderVulnPicker();
-    ['eab-prompt','eab-secure','eab-insecure','eab-why','eorder-prompt','eorder-code','eorder-extra','eorder-note','ematch-prompt','ematch-pairs','ematch-note'].forEach(id => document.getElementById(id).value = '');
+    ['eab-prompt','eab-secure','eab-insecure','eab-why','eorder-prompt','eorder-code','eorder-extra','eorder-note','ematch-prompt','ematch-pairs','ematch-note','erun-ref','erun-ayat','erun-note'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('erun-cue').value = 'first';
     currentEditorTags = [];
   }
   renderEditorTags();
   document.getElementById('card-overlay').classList.add('open');
   if (cardType === 'code') refreshCodeAnswerHighlight();
-  const focusId = cardType === 'cloze' ? 'ec' : cardType === 'code' ? 'ecode-prompt' : cardType === 'cli' ? 'ecli-prompt' : cardType === 'vuln' ? 'evuln-prompt' : cardType === 'ab' ? 'eab-prompt' : cardType === 'order' ? 'eorder-prompt' : cardType === 'match' ? 'ematch-prompt' : 'ef';
+  const focusId = cardType === 'cloze' ? 'ec' : cardType === 'code' ? 'ecode-prompt' : cardType === 'cli' ? 'ecli-prompt' : cardType === 'vuln' ? 'evuln-prompt' : cardType === 'ab' ? 'eab-prompt' : cardType === 'order' ? 'eorder-prompt' : cardType === 'match' ? 'ematch-prompt' : cardType === 'ayahrun' ? 'erun-ayat' : 'ef';
   setTimeout(() => document.getElementById(focusId).focus(), 50);
 }
 
@@ -2782,7 +2840,7 @@ function updateCliEditorMode() {
 function setCardType(t) {
   cardType = t;
   { const sel = document.getElementById('etype-select'); if (sel) sel.value = t; }
-  ['basic','cloze','code','cli','vuln','ab','order','match'].forEach(x => {
+  ['basic','cloze','code','cli','vuln','ab','order','match','ayahrun'].forEach(x => {
     const btn = document.getElementById('etype-' + x);
     const fields = document.getElementById(x + '-fields');
     if (btn) btn.classList.toggle('active', x === t);
@@ -2989,6 +3047,24 @@ function saveCard() {
       if (c) Object.assign(c, { type: 'ab', abPrompt, abLang, abSecure, abInsecure, abWhy, tags: [...currentEditorTags] });
     } else {
       state.cards.push({ id: 'c_' + Date.now(), deckId: targetDeckId, type: 'ab', abPrompt, abLang, abSecure, abInsecure, abWhy, interval: 1, due: Date.now(), ease: 2.5, reps: 0, tags: [...currentEditorTags] });
+    }
+  } else if (cardType === 'ayahrun') {
+    const runRef = document.getElementById('erun-ref').value.trim();
+    const runCue = document.getElementById('erun-cue').value;
+    const runNote = document.getElementById('erun-note').value.trim();
+    const lines = document.getElementById('erun-ayat').value.split('\n').map(l => l.trim()).filter(Boolean);
+    const need = runCue === 'first' ? 2 : 1;
+    document.getElementById('erun-ayat').style.borderColor = lines.length >= need ? '' : 'var(--red)';
+    if (lines.length < need) return;
+    if (editingCardId) {
+      const c = state.cards.find(x => x.id === editingCardId);
+      if (c) Object.assign(c, { type: 'ayahrun', runRef, runCue, runAyat: lines.slice(0, 12), runNote, tags: [...currentEditorTags] });
+    } else {
+      // up to 12 ayat → one card; longer → several cards of 8, each starting from the last ayah of the previous one
+      const chunks = [];
+      if (lines.length <= 12) chunks.push(lines);
+      else { const step = runCue === 'first' ? 7 : 8; for (let i = 0; i < lines.length - (runCue === 'first' ? 1 : 0); i += step) chunks.push(lines.slice(i, i + 8)); }
+      chunks.forEach((chunk, k) => state.cards.push({ id: 'c_' + Date.now() + '_' + k, deckId: targetDeckId, type: 'ayahrun', runRef: chunks.length > 1 ? (runRef ? runRef + ' · part ' + (k + 1) : 'Part ' + (k + 1)) : runRef, runCue, runAyat: chunk, runNote, interval: 1, due: Date.now(), ease: 2.5, reps: 0, tags: [...currentEditorTags] }));
     }
   } else if (cardType === 'match') {
     const matchPairs = document.getElementById('ematch-pairs').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
@@ -3368,6 +3444,7 @@ function renderRevCard() {
   else if (card.type === 'ab') renderAbRev(main, card, pct);
   else if (card.type === 'order') renderOrderRev(main, card, pct);
   else if (card.type === 'match') renderMatchRev(main, card, pct);
+  else if (card.type === 'ayahrun') renderRunRev(main, card, pct);
   else renderFlipRev(main, card, pct);
 }
 
@@ -5050,6 +5127,88 @@ function showRatingGrid() {
   grid.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+
+// ─── RECITE A RUN ────────────────────────────────────────────────────────────
+// card.runAyat = [ayah text, …] (up to 12), card.runCue = 'first' (ayah 1 shown, recite the rest) | 'none',
+// card.runRef, card.runNote, card.runWeak = indices that needed help last time.
+// Each ayah is revealed word by word (counts as "needed help") or all at once, which asks "got it / needed help".
+let rnWords = [], rnStatus = [], rnCur = 0, rnShown = 0, rnPrompt = false, rnDone = false;
+function renderRunRev(main, card, pct) {
+  rnWords = (card.runAyat || []).map(t => String(t).trim().split(/\s+/).filter(Boolean));
+  rnStatus = rnWords.map((_, i) => (card.runCue === 'first' && i === 0) ? 'cue' : null);
+  rnCur = card.runCue === 'first' ? 1 : 0; rnShown = 0; rnPrompt = false; rnDone = false;
+  if (rnCur >= rnWords.length) rnDone = true;
+  main.innerHTML = `<div class="review-wrap fs-md">
+    ${progressHTML(pct)}
+    <div class="cq-box">
+      <div class="session-label">Recite a run${card.runRef ? ' · ' + esc(card.runRef) : ''} · ${rnWords.length - (card.runCue === 'first' ? 1 : 0)} ayat to recall</div>
+      <div id="rn-rows"></div>
+      <div class="feedback-row"><span class="feedback" id="rn-fb"></span></div>
+      <div class="vuln-btnrow" id="rn-btns"></div>
+      <div id="rn-after"></div>
+    </div>
+    ${ratingHTML(card)}
+  </div>`;
+  rnRender();
+  document.onkeydown = rnKeys;
+}
+function rnRender() {
+  const card = revQueue[revIdx], weak = new Set(card.runWeak || []);
+  const wordHTML = (w, shown) => shown ? `<span class="na-w">${esc(w)}</span>` : `<span class="na-w hid" style="width:${Math.max(1.3, [...w].length * 0.42).toFixed(2)}em"></span>`;
+  document.getElementById('rn-rows').innerHTML = rnWords.map((ws, i) => {
+    const st = rnStatus[i], isCur = !rnDone && i === rnCur;
+    const shownCount = st ? ws.length : (isCur ? rnShown : 0);
+    const cls = 'rn-row' + (isCur ? ' cur' : '') + (st ? ' ' + st : '') + (weak.has(i) && !st ? ' weak' : '');
+    return `<div class="${cls}" dir="rtl" lang="ar"><span class="rn-num" title="${weak.has(i) ? 'This ayah needed help last time' : ''}">${i + 1}</span><div class="rn-ayah">${ws.map((w, j) => wordHTML(w, j < shownCount)).join('')}</div></div>`;
+  }).join('');
+  const btns = document.getElementById('rn-btns');
+  if (rnDone) { btns.style.display = 'none'; return; }
+  btns.innerHTML = rnPrompt
+    ? `<span class="na-keys" style="margin:0 6px 0 0;">Did you recall ayah ${rnCur + 1} before it was shown?</span><button class="btn-check" onclick="rnMark('ok')">Got it</button><button class="btn-secondary" onclick="rnMark('help')">Needed help</button><span class="na-keys"><kbd>G</kbd> got it · <kbd>H</kbd> needed help</span>`
+    : `<button class="btn-check" onclick="rnWord()">Next word</button><button class="btn-secondary" onclick="rnShow()">Show ayah ${rnCur + 1}</button><span class="na-keys"><kbd>Space</kbd> next word · <kbd>Enter</kbd> show ayah</span>`;
+}
+function rnWord() {
+  if (rnDone || rnPrompt) return;
+  rnShown++;
+  if (rnShown >= rnWords[rnCur].length) rnMark('help'); else rnRender();   // needed words one by one = needed help
+}
+function rnShow() {
+  if (rnDone || rnPrompt) return;
+  if (rnShown > 0) { rnMark('help'); return; }          // already needed words → needed help
+  rnShown = rnWords[rnCur].length; rnPrompt = true; rnRender();
+}
+function rnMark(st) {
+  rnStatus[rnCur] = st; rnPrompt = false; rnShown = 0; rnCur++;
+  if (rnCur >= rnWords.length) rnFinish(); else rnRender();
+}
+function rnFinish() {
+  rnDone = true; rnRender();
+  const card = revQueue[revIdx];
+  const scored = rnStatus.filter(x => x === 'ok' || x === 'help');
+  const ok = scored.filter(x => x === 'ok').length, n = scored.length;
+  card.runWeak = rnStatus.map((x, i) => x === 'help' ? i : -1).filter(i => i >= 0);
+  save();
+  const ratio = n ? ok / n : 1;
+  const sug = ratio === 1 ? 'good' : ratio >= 0.7 ? 'hard' : 'again';
+  document.getElementById('rn-fb').textContent = `${ok}/${n} ayat recalled without help`;
+  document.getElementById('rn-after').innerHTML =
+    `<div class="na-guide">Suggested: <b>${{ good: 'Good', hard: 'Hard', again: 'Again' }[sug]}</b>` + (card.runWeak.length ? ` · weak: ayah ${card.runWeak.map(i => i + 1).join(', ')} (marked next time)` : '') + `</div>` +
+    (card.runNote ? `<div class="cq-points-label" style="margin-top:12px;">Note</div><div class="na-note">${md(card.runNote)}</div>` : '');
+  document.querySelectorAll('#rating-grid .rating-btn').forEach(b => b.classList.toggle('suggest', b.classList.contains('r-' + sug)));
+  showRatingGrid();
+}
+function rnKeys(e) {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  const k = e.key;
+  if (rnDone) {
+    if (k === '1') rateCard('again'); if (k === '2') rateCard('hard'); if (k === '3') rateCard('good'); if (k === '4') rateCard('easy');
+  } else if (rnPrompt) {
+    if (k === 'g' || k === 'G') rnMark('ok'); else if (k === 'h' || k === 'H') rnMark('help');
+  } else {
+    if (k === ' ') { e.preventDefault(); rnWord(); } else if (k === 'Enter') { e.preventDefault(); rnShow(); }
+  }
+  if (k === 's' || k === 'S') { e.preventDefault(); skipCard(); }
+}
 
 // ─── MATCH THE PAIRS ─────────────────────────────────────────────────────────
 // card.matchPairs = [{l, r}], card.matchPrompt, card.matchNote. Tap a left item, then its partner on the right.
