@@ -1193,6 +1193,20 @@ body:not(.dark) .review-wrap{position:relative}
 .rn-ayah { flex: 1; display: flex; flex-wrap: wrap; gap: 2px 12px; font-family: 'Amiri','Scheherazade New','Noto Naskh Arabic','Traditional Arabic','Geeza Pro',serif; font-size: 26px; line-height: 2.1; min-height: 54px; }
 .rn-row.cue .rn-ayah { color: var(--text); }
 #rating-grid .rating-btn.suggest { box-shadow: 0 0 0 2px var(--border-strong); }
+
+  /* CODE BOX ALIGNMENT FIX — the coloured overlay and the transparent textarea must lay text out identically.
+     Before: body's letter-spacing leaked into the overlay only, and the textarea soft-wrapped while the overlay didn't. */
+  .code-highlight-overlay, .code-highlight-ta {
+    font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.65; font-weight: 400; font-style: normal;
+    letter-spacing: 0 !important; word-spacing: 0; text-indent: 0; text-transform: none; text-align: left;
+    white-space: pre; overflow-wrap: normal; word-break: normal; tab-size: 4; -moz-tab-size: 4;
+    font-variant-ligatures: none; font-feature-settings: 'liga' 0, 'calt' 0; font-kerning: none;
+    box-sizing: border-box;
+  }
+  .code-highlight-ta { overflow: auto; border: 0; margin: 0; }
+  .code-highlight-overlay { border: 0; }
+  .code-highlight-ta::placeholder { font-family: inherit; letter-spacing: 0; }
 </style>
 </head>
 <body>
@@ -1448,7 +1462,7 @@ body:not(.dark) .review-wrap{position:relative}
       <div style="font-size:11px;color:var(--text-faint);font-family:'JetBrains Mono',monospace;margin-bottom:8px;">Write the exact code. During review you'll type the full solution and get a line-by-line accuracy check.</div>
       <div class="code-highlight-wrap">
         <div id="ecode-answer-highlight" class="code-highlight-overlay"></div>
-        <textarea class="code-highlight-ta" id="ecode-answer" placeholder="def fibonacci(n):&#10;    if n <= 1:&#10;        return n&#10;    return fibonacci(n-1) + fibonacci(n-2)" spellcheck="false" onkeydown="codeAnswerKey(event)"></textarea>
+        <textarea class="code-highlight-ta" id="ecode-answer" wrap="off" placeholder="def fibonacci(n):&#10;    if n <= 1:&#10;        return n&#10;    return fibonacci(n-1) + fibonacci(n-2)" spellcheck="false" onkeydown="codeAnswerKey(event)"></textarea>
       </div>
     </div>
 
@@ -5470,7 +5484,7 @@ function renderCodeRev(main, card, pct) {
         </div>
         <div class="code-highlight-wrap dark">
           <div id="code-full-highlight" class="code-highlight-overlay lg"></div>
-          <textarea id="code-full-input" class="code-highlight-ta lg" placeholder="Type the code here..." autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+          <textarea id="code-full-input" class="code-highlight-ta lg" wrap="off" placeholder="Type the code here..." autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
         </div>
       </div>
       <div id="code-check-result"></div>
