@@ -1207,6 +1207,10 @@ body:not(.dark) .review-wrap{position:relative}
   .code-highlight-ta { overflow: auto; border: 0; margin: 0; }
   .code-highlight-overlay { border: 0; }
   .code-highlight-ta::placeholder { font-family: inherit; letter-spacing: 0; }
+
+  /* folder drag position */
+  .drop-before { box-shadow: 0 -2px 0 var(--accent); }
+  .drop-after { box-shadow: 0 2px 0 var(--accent); }
 </style>
 </head>
 <body>
@@ -2035,8 +2039,8 @@ function renderFolderNode(folder) {
   const folderDecks = state.decks.filter(d => d.folderId === folder.id);
   const due = folderDueDeep(folder.id);
   const btn = 'background:none;border:none;color:var(--text-faint);font-size:11px;cursor:pointer;font-family:Inter,-apple-system,sans-serif;padding:0;';
-  return `<div>
-      <div class="folder-row" onclick="toggleFolder('${folder.id}')" oncontextmenu="openFolderMenu(event,'${folder.id}')">
+  return `<div data-folder="${folder.id}">
+      <div class="folder-row" draggable="true" onclick="toggleFolder('${folder.id}')" oncontextmenu="openFolderMenu(event,'${folder.id}')">
         <span class="folder-chevron${folder.collapsed ? '' : ' open'}">▶</span>
         <span class="folder-name">${esc(folder.name)}</span>
         ${due > 0 ? `<span class="folder-due">${due}</span>` : ''}
@@ -2060,7 +2064,11 @@ function openFolderMenu(e, id) {
   const m = document.createElement('div');
   m.id = 'folder-menu'; m.dataset.for = id; m.className = 'fmenu';
   const decks = folderDeckCount(id);
+  const sibs = folderSiblings(f), at = sibs.indexOf(f);
   m.innerHTML = `
+    ${at > 0 ? `<button onclick="closeFolderMenu();moveFolderStep('${id}',-1)">Move up</button>` : ''}
+    ${at < sibs.length - 1 ? `<button onclick="closeFolderMenu();moveFolderStep('${id}',1)">Move down</button>` : ''}
+    ${sibs.length > 1 ? '<div class="fmenu-sep"></div>' : ''}
     <button onclick="closeFolderMenu();openDeckModalInFolder('${id}')">New deck here</button>
     <button onclick="closeFolderMenu();openFolderModal('${id}')">New subfolder</button>
     <button onclick="closeFolderMenu();openRenameFolderModal('${id}')">Rename or move…</button>
@@ -2082,6 +2090,53 @@ function populateParentSelect(selectedId, excludeId) {
   sel.innerHTML = '<option value="">— Top level —</option>' + folderTreeOrder().filter(x => !banned.includes(x.f.id))
     .map(x => `<option value="${x.f.id}"${selectedId === x.f.id ? ' selected' : ''}>${'  '.repeat(x.depth)}${esc(x.f.name)}</option>`).join('');
 }
+
+// ─── FOLDER ORDER (drag a folder, or ⋯ → Move up / Move down) ─────────────────
+function folderSiblings(f) { return folderChildren(f.parentId && folderById(f.parentId) ? f.parentId : null); }
+function placeFolder(id, targetId, after) {
+  const f = folderById(id), t = folderById(targetId);
+  if (!f || !t || f === t || !folderSiblings(f).includes(t)) return;   // only reorders within the same level
+  state.folders.splice(state.folders.indexOf(f), 1);
+  state.folders.splice(state.folders.indexOf(t) + (after ? 1 : 0), 0, f);
+  save(); renderSidebar();
+}
+function moveFolderStep(id, step) {
+  const f = folderById(id); if (!f) return;
+  const sibs = folderSiblings(f), t = sibs[sibs.indexOf(f) + step];
+  if (t) placeFolder(id, t.id, step > 0);
+}
+(function () {
+  let dragId = null;
+  const clear = () => document.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+  // the folder at the same level as the dragged one that the pointer is over
+  function target(e) {
+    const f = dragId && folderById(dragId); if (!f) return null;
+    const ids = folderSiblings(f).map(x => x.id);
+    let el = e.target.closest && e.target.closest('[data-folder]');
+    while (el && !ids.includes(el.dataset.folder)) el = el.parentElement.closest('[data-folder]');
+    if (!el || el.dataset.folder === dragId) return null;
+    const r = el.getBoundingClientRect();
+    return { el, after: e.clientY > r.top + r.height / 2 };
+  }
+  document.addEventListener('dragstart', e => {
+    const row = e.target.closest && e.target.closest('#deck-list .folder-row'); if (!row) return;
+    dragId = row.parentElement.dataset.folder; closeFolderMenu();
+    e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move';
+  });
+  document.addEventListener('dragover', e => {
+    if (!dragId) return; clear();
+    const t = target(e); if (!t) return;
+    e.preventDefault(); t.el.classList.add(t.after ? 'drop-after' : 'drop-before');
+  });
+  document.addEventListener('drop', e => {
+    if (!dragId) return;
+    e.preventDefault();
+    const t = target(e); clear();
+    if (t) placeFolder(dragId, t.el.dataset.folder, t.after);
+    dragId = null;
+  });
+  document.addEventListener('dragend', () => { dragId = null; clear(); });
+})();
 
 function renderSidebar() {
   const list = document.getElementById('deck-list');
@@ -5806,188 +5861,6 @@ function renderHome() {
 
 // ── Notebox (Visual 2) ──
 renderHome();
-
-// ─── SYNC BETWEEN COMPUTERS (one shared file in Drive / Dropbox / OneDrive) ─────
-// Each card, deck and folder remembers when it last changed (m; s for review progress) and deletions are
-// recorded, so two copies can be merged item by item. To remove this feature, delete this whole block.
-(function () {
-  const LISTS = ['folders', 'decks', 'cards', 'templates', 'focusSessions'];
-  const SCHED = ['due', 'interval', 'ease', 'reps', 'blankStats'];
-  const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
-    : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}'
-    : JSON.stringify(v === undefined ? null : v);
-  const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
-  const contentOf = (list, x) => stable(without(x, ['m', 's', 'collapsed'].concat(list === 'cards' ? SCHED : [])));
-  const schedOf = x => stable(SCHED.map(k => x[k]));
-  const keyOf = (list, x) => list + ':' + (x.id || contentOf(list, x));
-  function entries(st) {
-    const out = [];
-    LISTS.forEach(l => (st[l] || []).forEach(x => out.push([keyOf(l, x), l, x])));
-    Object.entries(st.passages || {}).forEach(([k, x]) => out.push(['passages:' + k, 'passages', x]));
-    return out;
-  }
-
-  // ── remember what changed on this computer ──
-  let snap;
-  const takeSnapshot = () => { snap = new Map(entries(state).map(([k, l, x]) => [k, [contentOf(l, x), l === 'cards' ? schedOf(x) : '']])); };
-  function stamp() {
-    const now = Date.now(), seen = new Set();
-    state.deleted = state.deleted || {};
-    entries(state).forEach(([k, l, x]) => {
-      seen.add(k);
-      const old = snap.get(k);
-      if (!old) { if (!x.m || state.deleted[k]) x.m = now; delete state.deleted[k]; return; }
-      if (old[0] !== contentOf(l, x)) x.m = now;
-      if (l === 'cards' && old[1] !== schedOf(x)) x.s = now;
-    });
-    snap.forEach((v, k) => { if (!seen.has(k)) state.deleted[k] = now; });
-    takeSnapshot();
-  }
-  takeSnapshot();
-  const plainSave = save;
-  save = function () { stamp(); plainSave(); schedule(1500); };
-
-  // ── merge the shared file into this computer's copy ──
-  function merge(mine, theirs, myLog) {
-    const deleted = Object.assign({}, mine.deleted);
-    Object.entries(theirs.deleted || {}).forEach(([k, t]) => { deleted[k] = Math.max(t, deleted[k] || 0); });
-    const pool = new Map();
-    entries(mine).forEach(([k, l, x]) => pool.set(k, { l, x }));
-    entries(theirs).forEach(([k, l, b]) => {
-      const cur = pool.get(k);
-      if (!cur) { pool.set(k, { l, x: b }); return; }
-      const a = cur.x, win = (a.m || 0) > (b.m || 0) ? a : b;
-      let x = Object.assign({}, win);
-      if (l === 'cards') {
-        const as = a.s || 0, bs = b.s || 0;
-        const from = as !== bs ? (as > bs ? a : b) : (a.reps || 0) !== (b.reps || 0) ? ((a.reps || 0) > (b.reps || 0) ? a : b) : ((a.due || 0) > (b.due || 0) ? a : b);
-        SCHED.forEach(f => { if (from[f] === undefined) delete x[f]; else x[f] = from[f]; });
-        if (from.s) x.s = from.s;
-      }
-      if (l === 'folders') x.collapsed = a.collapsed;
-      cur.x = x;
-    });
-    const removed = new Map();
-    pool.forEach((v, k) => {
-      if (!deleted[k]) return;
-      if (deleted[k] >= (v.x.m || 0)) { removed.set(k, v); pool.delete(k); } else delete deleted[k];
-    });
-    // a card added on one computer to a deck deleted on the other keeps its deck
-    pool.forEach(v => {
-      if (v.l !== 'cards') return;
-      const k = 'decks:' + v.x.deckId, gone = removed.get(k);
-      if (gone && !pool.has(k)) { gone.x = Object.assign({}, gone.x, { m: Date.now() }); pool.set(k, gone); delete deleted[k]; }
-    });
-    const out = Object.assign({}, mine, { deleted, passages: {} });
-    LISTS.forEach(l => { out[l] = []; });
-    pool.forEach((v, k) => { if (v.l === 'passages') out.passages[k.slice(9)] = v.x; else out[v.l].push(v.x); });
-    const log = Object.assign({}, myLog);
-    Object.entries(theirs.reviewLog || {}).forEach(([d, n]) => { log[d] = Math.max(n, log[d] || 0); });
-    return { state: out, log };
-  }
-  const fingerprint = (st, log) => stable([entries(st).map(([k, l, x]) => k + stable(without(x, ['collapsed']))).sort(), st.deleted || {}, log || {}]);
-
-  // ── the file ──
-  let handle = null, running = false, again = false, timer = null;
-  function idb(mode, fn) {
-    return new Promise((res, rej) => {
-      const open = indexedDB.open('notebox-sync', 1);
-      open.onupgradeneeded = () => open.result.createObjectStore('h');
-      open.onerror = () => rej(open.error);
-      open.onsuccess = () => {
-        const tx = open.result.transaction('h', mode), rq = fn(tx.objectStore('h'));
-        tx.oncomplete = () => { res(rq.result); open.result.close(); };
-        tx.onerror = () => rej(tx.error);
-      };
-    });
-  }
-  const busy = () => !!document.querySelector('.review-wrap, .overlay.open, .focus-overlay.open, .linked-card-overlay.open, .link-search-overlay.open, #arc-palette.open')
-    || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName);
-
-  function show(text, pill) {
-    const s = document.getElementById('sync-status'); if (s) s.textContent = text;
-    const p = document.getElementById('sync-pill'); if (p) { p.style.display = pill ? '' : 'none'; p.textContent = pill || ''; }
-    ['sync-now', 'sync-stop'].forEach(id => { const b = document.getElementById(id); if (b) b.style.setProperty('display', handle ? 'block' : 'none', 'important'); });
-    ['sync-new', 'sync-open'].forEach(id => { const b = document.getElementById(id); if (b) b.style.setProperty('display', handle ? 'none' : 'block', 'important'); });
-  }
-  function schedule(ms) { if (!handle) return; clearTimeout(timer); timer = setTimeout(sync, ms); }
-
-  async function sync() {
-    if (!handle) return;
-    if (running) { again = true; return; }
-    running = true;
-    try {
-      if (await handle.queryPermission({ mode: 'readwrite' }) !== 'granted') { show('Sync is paused until you reconnect.', 'Reconnect sync'); return; }
-      const text = await (await handle.getFile()).text();
-      let theirs = { folders: [], decks: [], cards: [] };
-      if (text.trim()) {
-        theirs = JSON.parse(text);   // a half-downloaded or unrelated file is never overwritten
-        if (!Array.isArray(theirs.decks) || !Array.isArray(theirs.cards)) throw new Error('not a notebox file');
-        migrateNextAyah(theirs.cards);
-        theirs.cards = theirs.cards.filter(c => c.type !== 'ayah');
-      }
-      if (busy()) { schedule(5000); return; }   // never swap cards out from under a review or an open editor
-      const log = getReviewLog(), res = merge(state, theirs, log);
-      const changedHere = fingerprint(state, log) !== fingerprint(res.state, res.log);
-      if (changedHere) {
-        state = res.state;
-        takeSnapshot(); plainSave();
-        localStorage.setItem(REVIEW_LOG_KEY, JSON.stringify(res.log));
-        if (activeDeckId && state.decks.some(d => d.id === activeDeckId)) { renderSidebar(); renderDeckMain(); } else renderHome();
-      }
-      if (!text.trim() || fingerprint(theirs, theirs.reviewLog) !== fingerprint(state, res.log)) {
-        const w = await handle.createWritable();
-        await w.write(JSON.stringify(Object.assign({}, state, { reviewLog: res.log }), null, 2));
-        await w.close();
-      }
-      show('Synced at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' with ' + handle.name);
-    } catch (e) {
-      console.warn('sync failed', e);
-      show('Could not sync. Check that the file is still there and fully downloaded.', 'Sync problem');
-    } finally {
-      running = false;
-      if (again) { again = false; schedule(500); }
-    }
-  }
-
-  async function connect(create) {
-    const types = [{ description: 'Notebox sync file', accept: { 'application/json': ['.json'] } }];
-    try {
-      const h = create ? await window.showSaveFilePicker({ suggestedName: 'notebox-sync.json', types })
-        : (await window.showOpenFilePicker({ types }))[0];
-      exportData();   // a backup of this computer's cards from before the first sync
-      handle = h;
-      try { await idb('readwrite', s => s.put(h, 'file')); } catch (e) {}
-      if (await h.queryPermission({ mode: 'readwrite' }) !== 'granted') await h.requestPermission({ mode: 'readwrite' });
-      sync();
-    } catch (e) { if (e.name !== 'AbortError') { console.warn(e); show('Sync setup did not finish.', handle ? 'Reconnect sync' : ''); } }
-  }
-  window.noteboxSync = {
-    create: () => connect(true),
-    open: () => connect(false),
-    now: async () => { if (handle && await handle.queryPermission({ mode: 'readwrite' }) !== 'granted') await handle.requestPermission({ mode: 'readwrite' }); sync(); },
-    stop: async () => { handle = null; clearTimeout(timer); try { await idb('readwrite', s => s.delete('file')); } catch (e) {} show('Sync is off.'); },
-  };
-
-  // ── controls ──
-  const supported = !!(window.showSaveFilePicker && window.showOpenFilePicker);
-  const box = document.createElement('div'); box.className = 'acc-row';
-  const btn = (id, label, fn) => `<button class="btn-secondary" id="${id}" style="font-size:12px;padding:6px 14px;" onclick="noteboxSync.${fn}()">${label}</button>`;
-  box.innerHTML = `<div class="acc-label">Sync between computers</div><div class="acc-label" id="sync-status"></div>`
-    + (supported ? btn('sync-new', 'Create sync file', 'create') + btn('sync-open', 'Use existing sync file', 'open') + btn('sync-now', 'Sync now', 'now') + btn('sync-stop', 'Stop syncing', 'stop') : '');
-  document.querySelector('.ab-menu-panel').prepend(box);
-  const pill = document.createElement('button');
-  pill.id = 'sync-pill'; pill.className = 'btn-secondary'; pill.style.display = 'none'; pill.onclick = () => noteboxSync.now();
-  document.querySelector('.nav-right').prepend(pill);
-  show(supported ? 'Sync is off.' : 'This browser can’t sync to a file. Use Chrome on a computer.');
-
-  if (supported) {
-    idb('readonly', s => s.get('file')).then(h => { if (h) { handle = h; show('Connecting…'); sync(); } }).catch(() => {});
-    window.addEventListener('focus', () => schedule(300));
-    document.addEventListener('visibilitychange', () => schedule(300));
-    setInterval(() => { if (!running) sync(); }, 10000);
-  }
-})();
 </script>
 
 <!-- FOCUS SETUP MODAL -->
